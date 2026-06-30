@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Playlist de Audio — YouTube</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.8.0/tabler-icons.min.css">
+<style>
+  :root {
+    --bg:#f5f4f0;--surface:#fff;--surface-2:#f0eeea;
+    --text:#1a1917;--text-secondary:#6b6a65;--text-muted:#9c9b97;
+    --border:rgba(0,0,0,.10);--border-strong:rgba(0,0,0,.18);
+    --accent:#2563eb;--accent-bg:#eff6ff;--accent-text:#1d4ed8;
+    --success:#16a34a;--success-bg:#f0fdf4;
+    --danger:#dc2626;--danger-bg:#fef2f2;
+    --radius:8px;--font:'Inter',system-ui,-apple-system,sans-serif;
+    color-scheme:light dark;
+  }
+  @media(prefers-color-scheme:dark){
+    :root{
+      --bg:#18181b;--surface:#27272a;--surface-2:#1f1f22;
+      --text:#fafaf9;--text-secondary:#a1a09c;--text-muted:#71706c;
+      --border:rgba(255,255,255,.08);--border-strong:rgba(255,255,255,.15);
+      --accent:#3b82f6;--accent-bg:#1e3a5f;--accent-text:#93c5fd;
+      --success-bg:#14532d;--danger-bg:#7f1d1d;
+    }
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh}
+  .app{max-width:900px;margin:0 auto;padding:2rem 1rem 4rem}
+
+  .header{margin-bottom:2rem}
+  .header h1{font-size:1.5rem;font-weight:600;letter-spacing:-.02em;margin-bottom:.25rem;display:flex;align-items:center;gap:10px}
+  .header p{color:var(--text-secondary);font-size:.9rem}
+  .logo-icon{width:32px;height:32px;background:#f00;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:16px;flex-shrink:0}
+
+  .panel{background:var(--surface);border:.5px solid var(--border-strong);border-radius:12px;padding:1.5rem;margin-bottom:1rem}
+  .panel-title{font-size:.8rem;font-weight:500;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:1rem}
+
+  .input-row{display:flex;gap:8px}
+  .input-row input{flex:1;padding:.6rem .9rem;border:.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font-size:.9rem;font-family:var(--font);outline:none;transition:border-color .15s}
+  .input-row input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  .input-row input::placeholder{color:var(--text-muted)}
+
+  button{cursor:pointer;font-family:var(--font);font-size:.875rem;border-radius:var(--radius);border:.5px solid var(--border-strong);background:var(--surface);color:var(--text);padding:.6rem 1.1rem;display:inline-flex;align-items:center;gap:6px;transition:background .12s,transform .1s;white-space:nowrap}
+  button:hover{background:var(--surface-2)}
+  button:active{transform:scale(.98)}
+  .btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn-primary:hover{background:#1d4ed8}
+  .btn-ghost-danger{color:var(--danger);border-color:transparent;background:transparent}
+  .btn-ghost-danger:hover{background:var(--danger-bg)}
+  .btn-sm{padding:.35rem .75rem;font-size:.8rem}
+  button:disabled{opacity:.45;cursor:not-allowed;pointer-events:none}
+
+  .status-bar{display:flex;align-items:center;gap:8px;font-size:.85rem;padding:.7rem 1rem;border-radius:var(--radius);margin-bottom:1rem}
+  .status-bar.loading{background:var(--accent-bg);color:var(--accent-text);border:.5px solid rgba(37,99,235,.25)}
+  .status-bar.success{background:var(--success-bg);color:var(--success);border:.5px solid rgba(22,163,74,.25)}
+  .status-bar.error{background:var(--danger-bg);color:var(--danger);border:.5px solid rgba(220,38,38,.25)}
+  .spin{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .playlist-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem;flex-wrap:wrap;gap:.75rem}
+  .playlist-title-area h2{font-size:1.1rem;font-weight:600;margin-bottom:2px}
+  .playlist-title-area p{font-size:.8rem;color:var(--text-muted)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+
+  .tracks-list{display:flex;flex-direction:column}
+  .track-item{display:flex;align-items:center;gap:12px;padding:.65rem 0;border-bottom:.5px solid var(--border);position:relative}
+  .track-item:last-child{border-bottom:none}
+  .track-num{font-size:.75rem;color:var(--text-muted);font-variant-numeric:tabular-nums;min-width:22px;text-align:center}
+  .track-thumb{width:56px;height:36px;border-radius:4px;background:var(--surface-2);overflow:hidden;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .track-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+  .track-info{flex:1;min-width:0}
+  .track-title{font-size:.875rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
+  .track-meta{font-size:.75rem;color:var(--text-muted);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .track-actions{display:flex;gap:4px;opacity:0;transition:opacity .15s}
+  .track-item:hover .track-actions{opacity:1}
+  .order-handle{cursor:grab;color:var(--text-muted);font-size:16px;padding:4px}
+  .order-handle:active{cursor:grabbing}
+
+  .empty-state{text-align:center;padding:3rem 1rem;color:var(--text-muted)}
+  .empty-state .icon{font-size:2.5rem;margin-bottom:1rem;display:block}
+  .empty-state p{font-size:.9rem;max-width:320px;margin:0 auto;line-height:1.6}
+
+  .export-row{display:flex;gap:8px;flex-wrap:wrap}
+
+  .modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center;padding:1rem}
+  .modal-overlay.open{display:flex}
+  .modal{background:var(--surface);border-radius:12px;border:.5px solid var(--border-strong);padding:1.5rem;max-width:520px;width:100%;max-height:80vh;overflow-y:auto}
+  .modal h3{font-size:1rem;font-weight:600;margin-bottom:1rem}
+  .modal-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:1.25rem}
+  textarea{width:100%;padding:.75rem;background:var(--surface-2);border:.5px solid var(--border-strong);border-radius:var(--radius);color:var(--text);font-family:'JetBrains Mono','Courier New',monospace;font-size:.78rem;resize:vertical;min-height:180px;outline:none;line-height:1.6}
+
+  .drag-over{background:var(--accent-bg)!important;border-radius:var(--radius)}
+
+  @media(max-width:600px){
+    .input-row,.export-row{flex-direction:column}
+    .playlist-header{flex-direction:column;align-items:flex-start}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1><div class="logo-icon"><i class="ti ti-brand-youtube"></i></div> Playlist de Audio</h1>
+    <p>Convierte listas de YouTube en tracklists de podcast · exporta en JSON, M3U, RSS, CSV y más</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Importar desde YouTube</div>
+    <div class="input-row">
+      <input type="text" id="ytUrl" placeholder="https://www.youtube.com/playlist?list=PLxxxxxx  —  o pega el ID directamente" />
+      <button class="btn-primary" id="loadBtn" onclick="loadPlaylist()">
+        <i class="ti ti-download"></i> Cargar
+      </button>
+    </div>
+    <div style="margin-top:.65rem;font-size:.8rem;color:var(--text-muted)">
+      <i class="ti ti-info-circle" style="font-size:13px;vertical-align:-1px"></i>
+      Acepta URLs de playlist, vídeo individual o IDs tipo <code style="font-size:.75rem;background:var(--surface-2);padding:1px 5px;border-radius:4px">PLxxxxxxxx</code>
+    </div>
+  </div>
+
+  <div id="statusBar" style="display:none"></div>
+
+  <div id="playlistPanel" style="display:none">
+    <div class="panel">
+      <div class="playlist-header">
+        <div class="playlist-title-area">
+          <h2 id="playlistName">—</h2>
+          <p id="playlistMeta"></p>
+        </div>
+        <div class="toolbar">
+          <button class="btn-sm" onclick="shuffleTracks()"><i class="ti ti-arrows-shuffle"></i> Aleatorio</button>
+          <button class="btn-sm" onclick="sortByDuration()"><i class="ti ti-sort-ascending"></i> Duración</button>
+          <button class="btn-sm btn-ghost-danger" onclick="clearPlaylist()"><i class="ti ti-trash"></i> Vaciar</button>
+        </div>
+      </div>
+      <div id="tracksList" class="tracks-list"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Exportar tracklist</div>
+      <div class="export-row">
+        <button onclick="openExport('json')"><i class="ti ti-file-code"></i> JSON</button>
+        <button onclick="openExport('m3u')"><i class="ti ti-playlist"></i> M3U</button>
+        <button onclick="openExport('rss')"><i class="ti ti-rss"></i> RSS / Podcast</button>
+        <button onclick="openExport('txt')"><i class="ti ti-file-text"></i> Texto</button>
+        <button onclick="openExport('csv')"><i class="ti ti-table"></i> CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="emptyHint" class="empty-state">
+    <i class="ti ti-headphones icon"></i>
+    <p>Pega la URL de una lista de YouTube y pulsa <strong>Cargar</strong> para generar tu tracklist de audio.</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="exportModal">
+  <div class="modal">
+    <h3 id="modalTitle">Exportar</h3>
+    <textarea id="exportContent" readonly></textarea>
+    <div class="modal-actions">
+      <button onclick="copyExport()"><i class="ti ti-copy"></i> Copiar</button>
+      <button onclick="downloadExport()" class="btn-primary"><i class="ti ti-download"></i> Descargar</button>
+      <button onclick="closeExport()"><i class="ti ti-x"></i> Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let tracks=[], playlistTitle='', playlistChannel='', currentFormat='json', dragSrcIdx=null;
+
+let statusTimer=null;
+function showStatus(msg,type){
+  const el=document.getElementById('statusBar');
+  el.style.display='flex';
+  const icons={loading:'loader-2',success:'circle-check',error:'alert-circle'};
+  el.className='status-bar '+type;
+  el.innerHTML=`<i class="ti ti-${icons[type]}${type==='loading'?' spin':''}"></i> ${msg}`;
+  clearTimeout(statusTimer);
+  if(type!=='loading') statusTimer=setTimeout(()=>{el.style.display='none'},5000);
+}
+
+function fmtSec(s){
+  if(!s)return'—'; s=Math.round(s);
+  const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),sec=s%60;
+  return h>0?`${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}`:`${m}:${String(sec).padStart(2,'0')}`;
+}
+function fmtTotal(secs){
+  const h=Math.floor(secs/3600),m=Math.floor((secs%3600)/60);
+  return h>0?`${h}h ${m}m`:`${m}m`;
+}
+function escHtml(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function loadPlaylist(){
+  const url=document.getElementById('ytUrl').value.trim();
+  if(!url)return;
+  document.getElementById('loadBtn').disabled=true;
+  showStatus('Obteniendo datos de YouTube con yt-dlp…','loading');
+  try{
+    const res=await fetch(`/playlist?url=${encodeURIComponent(url)}`,{signal:AbortSignal.timeout(45000)});
+    const data=await res.json();
+    if(!res.ok||data.error) throw new Error(data.error||'Error del servidor');
+    playlistTitle=data.title||'Playlist';
+    playlistChannel=data.channel||'';
+    tracks=(data.tracks||[]).map(t=>({
+      id:t.id, title:t.title||'Sin título',
+      channel:t.channel||playlistChannel,
+      durationSec:typeof t.duration==='number'?t.duration:0,
+      durationFmt:t.durationFmt||fmtSec(t.duration),
+      publishedAt:t.publishedAt||'',
+      thumbnail:t.thumbnail||`https://img.youtube.com/vi/${t.id}/mqdefault.jpg`,
+      description:t.description||'',
+      url:t.url||`https://www.youtube.com/watch?v=${t.id}`,
+    }));
+    renderPlaylist();
+    showStatus(`${tracks.length} tracks cargados correctamente`,'success');
+  }catch(e){
+    showStatus(`Error: ${e.message}`,'error');
+  }finally{
+    document.getElementById('loadBtn').disabled=false;
+  }
+}
+
+function renderPlaylist(){
+  document.getElementById('emptyHint').style.display='none';
+  document.getElementById('playlistPanel').style.display='block';
+  document.getElementById('playlistName').textContent=playlistTitle;
+  const totalSec=tracks.reduce((a,t)=>a+(t.durationSec||0),0);
+  document.getElementById('playlistMeta').textContent=
+    `${tracks.length} tracks · ${fmtTotal(totalSec)} · ${playlistChannel}`;
+
+  const list=document.getElementById('tracksList');
+  if(!tracks.length){
+    list.innerHTML='<div class="empty-state" style="padding:2rem 0"><i class="ti ti-music-off icon"></i><p>Sin tracks.</p></div>';
+    return;
+  }
+  list.innerHTML=tracks.map((t,i)=>`
+    <div class="track-item" draggable="true" data-idx="${i}"
+         ondragstart="onDragStart(event,${i})" ondragover="onDragOver(event)"
+         ondrop="onDrop(event,${i})" ondragleave="onDragLeave(event)">
+      <span class="order-handle"><i class="ti ti-grip-vertical"></i></span>
+      <span class="track-num">${i+1}</span>
+      <div class="track-thumb">
+        <img src="${escHtml(t.thumbnail)}" alt="" loading="lazy"
+             onerror="this.src='';this.style.display='none';this.parentElement.innerHTML='<i class=\\'ti ti-brand-youtube\\' style=\\'color:#f00;font-size:18px;\\'></i>'">
+      </div>
+      <div class="track-info">
+        <div class="track-title">${escHtml(t.title)}</div>
+        <div class="track-meta">
+          <span><i class="ti ti-clock" style="font-size:11px;vertical-align:-1px"></i> ${t.durationFmt}</span>
+          <span>${escHtml(t.channel||playlistChannel)}</span>
+          ${t.publishedAt?`<span>${t.publishedAt}</span>`:''}
+        </div>
+      </div>
+      <div class="track-actions">
+        <a href="https://www.youtube.com/watch?v=${escHtml(t.id)}" target="_blank" rel="noopener">
+          <button class="btn-sm"><i class="ti ti-external-link"></i></button>
+        </a>
+        <button class="btn-sm btn-ghost-danger" onclick="removeTrack(${i})"><i class="ti ti-trash"></i></button>
+      </div>
+    </div>`).join('');
+}
+
+function removeTrack(i){tracks.splice(i,1);renderPlaylist()}
+function shuffleTracks(){
+  for(let i=tracks.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tracks[i],tracks[j]]=[tracks[j],tracks[i]]}
+  renderPlaylist();
+}
+function sortByDuration(){tracks.sort((a,b)=>(a.durationSec||0)-(b.durationSec||0));renderPlaylist()}
+function clearPlaylist(){
+  tracks=[];playlistTitle='';playlistChannel='';
+  document.getElementById('playlistPanel').style.display='none';
+  document.getElementById('emptyHint').style.display='block';
+}
+
+function onDragStart(e,i){dragSrcIdx=i;e.dataTransfer.effectAllowed='move'}
+function onDragOver(e){e.preventDefault();e.currentTarget.classList.add('drag-over')}
+function onDragLeave(e){e.currentTarget.classList.remove('drag-over')}
+function onDrop(e,i){
+  e.preventDefault();e.currentTarget.classList.remove('drag-over');
+  if(dragSrcIdx===null||dragSrcIdx===i)return;
+  const m=tracks.splice(dragSrcIdx,1)[0];tracks.splice(i,0,m);
+  dragSrcIdx=null;renderPlaylist();
+}
+
+function generateExport(fmt){
+  if(fmt==='json') return JSON.stringify({
+    title:playlistTitle,channel:playlistChannel,
+    generatedAt:new Date().toISOString(),trackCount:tracks.length,
+    totalDuration:fmtTotal(tracks.reduce((a,t)=>a+(t.durationSec||0),0)),
+    tracks:tracks.map((t,i)=>({
+      position:i+1,id:t.id,title:t.title,
+      channel:t.channel||playlistChannel,
+      durationSeconds:t.durationSec,durationFmt:t.durationFmt,
+      publishedAt:t.publishedAt,thumbnail:t.thumbnail,
+      url:`https://www.youtube.com/watch?v=${t.id}`
+    }))
+  },null,2);
+
+  if(fmt==='m3u'){
+    const l=['#EXTM3U',`#PLAYLIST:${playlistTitle}`,''];
+    tracks.forEach(t=>{
+      l.push(`#EXTINF:${t.durationSec||0},${t.title} — ${t.channel||playlistChannel}`);
+      l.push(`https://www.youtube.com/watch?v=${t.id}`);
+    });
+    return l.join('\n');
+  }
+
+  if(fmt==='rss'){
+    const items=tracks.map(t=>`    <item>
+      <title>${escHtml(t.title)}</title>
+      <link>https://www.youtube.com/watch?v=${t.id}</link>
+      <pubDate>${t.publishedAt?new Date(t.publishedAt).toUTCString():new Date().toUTCString()}</pubDate>
+      <itunes:duration>${t.durationFmt}</itunes:duration>
+      <description>${escHtml(t.description||'')}</description>
+      <enclosure url="https://www.youtube.com/watch?v=${t.id}" type="audio/mpeg" length="0"/>
+    </item>`).join('\n');
+    return`<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>${escHtml(playlistTitle)}</title>
+    <author>${escHtml(playlistChannel)}</author>
+    <description>Generado desde YouTube</description>
+    <language>es</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${items}
+  </channel>
+</rss>`;
+  }
+
+  if(fmt==='csv'){
+    const rows=[['#','Título','Canal','Duración (s)','Duración','Fecha','URL']];
+    tracks.forEach((t,i)=>rows.push([i+1,t.title,t.channel||playlistChannel,t.durationSec,t.durationFmt,t.publishedAt||'',`https://www.youtube.com/watch?v=${t.id}`]));
+    return rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  }
+
+  if(fmt==='txt'){
+    const l=[`▶  ${playlistTitle}`,`   ${playlistChannel} · ${tracks.length} tracks`,''];
+    tracks.forEach((t,i)=>{
+      l.push(`${String(i+1).padStart(2,'0')}. ${t.title}`);
+      l.push(`    ⏱ ${t.durationFmt}  ·  https://youtu.be/${t.id}`);
+    });
+    return l.join('\n');
+  }
+  return'';
+}
+
+const fmtNames={json:'JSON',m3u:'M3U',rss:'RSS / Podcast',txt:'Texto plano',csv:'CSV'};
+const fmtExt={json:'json',m3u:'m3u',rss:'xml',txt:'txt',csv:'csv'};
+
+function openExport(fmt){
+  currentFormat=fmt;
+  document.getElementById('modalTitle').textContent=`Exportar como ${fmtNames[fmt]}`;
+  document.getElementById('exportContent').value=generateExport(fmt);
+  document.getElementById('exportModal').classList.add('open');
+}
+function closeExport(){document.getElementById('exportModal').classList.remove('open')}
+function copyExport(){
+  const ta=document.getElementById('exportContent');ta.select();
+  navigator.clipboard?.writeText(ta.value).catch(()=>document.execCommand('copy'));
+  showStatus('Copiado al portapapeles','success');
+}
+function downloadExport(){
+  const slug=playlistTitle.toLowerCase().replace(/[^a-z0-9]+/g,'-').slice(0,40);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([document.getElementById('exportContent').value],{type:'text/plain;charset=utf-8'}));
+  a.download=`${slug}.${fmtExt[currentFormat]}`;a.click();
+}
+
+document.getElementById('ytUrl').addEventListener('keydown',e=>{if(e.key==='Enter')loadPlaylist()});
+document.getElementById('exportModal').addEventListener('click',e=>{if(e.target===document.getElementById('exportModal'))closeExport()});
+</script>
+</body>
+</html>
