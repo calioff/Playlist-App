@@ -19,15 +19,23 @@ def parse_duration(seconds):
         return f"{h}:{m:02d}:{s:02d}"
     return f"{m}:{s:02d}"
 
-def normalize_url(url_or_id):
-    url_or_id = url_or_id.strip()
-    if url_or_id.startswith("http"):
-        return url_or_id
-    if re.match(r'^PL[A-Za-z0-9_-]+$', url_or_id):
-        return f"https://www.youtube.com/playlist?list={url_or_id}"
-    if re.match(r'^[A-Za-z0-9_-]{11}$', url_or_id):
-        return f"https://www.youtube.com/watch?v={url_or_id}"
-    return url_or_id
+def normalize_url(raw):
+    raw = raw.strip()
+    if raw.startswith("http"):
+        return raw
+    if re.match(r'^PL[A-Za-z0-9_-]+$', raw):
+        return f"https://www.youtube.com/playlist?list={raw}"
+    if re.match(r'^[A-Za-z0-9_-]{11}$', raw):
+        return f"https://www.youtube.com/watch?v={raw}"
+    return raw
+
+def thumb(vid_id):
+    return f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg"
+
+def fmt_date(d):
+    if d and len(d) == 8:
+        return f"{d[:4]}-{d[4:6]}-{d[6:]}"
+    return d or ""
 
 @app.route("/")
 def index():
@@ -35,7 +43,8 @@ def index():
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok"})
+    import yt_dlp as _ydl
+    return jsonify({"status": "ok", "yt_dlp_version": _ydl.version.__version__})
 
 @app.route("/playlist")
 def get_playlist():
@@ -45,6 +54,7 @@ def get_playlist():
 
     url = normalize_url(url)
 
+    # Options that work better on cloud / avoid bot detection
     ydl_opts = {
         "quiet": True,
         "extract_flat": "in_playlist",
@@ -52,6 +62,20 @@ def get_playlist():
         "ignoreerrors": True,
         "no_warnings": True,
         "playlistend": 100,
+        # Rotate user agents to avoid blocks
+        "http_headers": {
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/124.0.0.0 Safari/537.36"
+            )
+        },
+        # Use the android client which is less restricted
+        "extractor_args": {
+            "youtube": {
+                "player_client": ["android", "web"],
+            }
+        },
     }
 
     try:
@@ -59,48 +83,50 @@ def get_playlist():
             info = ydl.extract_info(url, download=False)
 
         if not info:
-            return jsonify({"error": "No se encontró contenido en esa URL"}), 404
+            return jsonify({"error": "No se encontró contenido. Comprueba que la playlist sea pública."}), 404
 
-        # Vídeo individual
+        # Single video
         if info.get("_type") != "playlist":
             vid_id = info.get("id", "")
-            track = {
-                "id": vid_id,
-                "title": info.get("title", "Sin título"),
-                "channel": info.get("uploader") or info.get("channel", ""),
-                "duration": info.get("duration", 0),
-                "durationFmt": parse_duration(info.get("duration")),
-                "publishedAt": info.get("upload_date", ""),
-                "thumbnail": f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg",
-                "description": (info.get("description") or "")[:200],
-                "url": f"https://www.youtube.com/watch?v={vid_id}",
-            }
             return jsonify({
                 "title": info.get("title", "Vídeo"),
-                "channel": track["channel"],
+                "channel": info.get("uploader") or info.get("channel", ""),
                 "trackCount": 1,
-                "tracks": [track],
+                "tracks": [{
+                    "id": vid_id,
+                    "title": info.get("title", "Sin título"),
+                    "channel": info.get("uploader") or info.get("channel", ""),
+                    "duration": info.get("duration", 0) or 0,
+                    "durationFmt": parse_duration(info.get("duration")),
+                    "publishedAt": fmt_date(info.get("upload_date", "")),
+                    "thumbnail": thumb(vid_id),
+                    "description": (info.get("description") or "")[:200],
+                    "url": f"https://www.youtube.com/watch?v={vid_id}",
+                }]
             })
 
         # Playlist
-        entries = info.get("entries") or []
+        entries = [e for e in (info.get("entries") or []) if e]
+        if not entries:
+            return jsonify({"error": "La playlist está vacía o es privada."}), 404
+
         tracks = []
         for entry in entries:
-            if not entry:
-                continue
             vid_id = entry.get("id") or ""
-            upload = entry.get("upload_date", "") or ""
-            if len(upload) == 8:
-                upload = f"{upload[:4]}-{upload[4:6]}-{upload[6:]}"
             duration = entry.get("duration", 0) or 0
             tracks.append({
                 "id": vid_id,
                 "title": entry.get("title", "Sin título"),
-                "channel": entry.get("uploader") or entry.get("channel") or info.get("uploader", ""),
+                "channel": (
+                    entry.get("uploader")
+                    or entry.get("channel")
+                    or info.get("uploader")
+                    or info.get("channel", "")
+                ),
                 "duration": duration,
                 "durationFmt": parse_duration(duration),
-                "publishedAt": upload,
-                "thumbnail": f"https://img.youtube.com/vi/{vid_id}/mqdefault.jpg",
+                "publishedAt": fmt_date(entry.get("upload_date", "")),
+                "thumbnail": thumb(vid_id),
                 "description": (entry.get("description") or "")[:200],
                 "url": f"https://www.youtube.com/watch?v={vid_id}",
             })
@@ -112,8 +138,13 @@ def get_playlist():
             "tracks": tracks,
         })
 
+    except yt_dlp.utils.DownloadError as e:
+        msg = str(e)
+        if "private" in msg.lower() or "unavailable" in msg.lower():
+            return jsonify({"error": "La playlist es privada o no existe."}), 404
+        return jsonify({"error": f"yt-dlp no pudo acceder: {msg[:200]}"}), 500
     except Exception as e:
-        return jsonify({"error": str(e)[:300]}), 500
+        return jsonify({"error": f"Error: {str(e)[:200]}"}), 500
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5555))
